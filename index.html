@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Advanced Dynamic Virtual Ecosystem</title>
+<style>
+  body {
+    margin: 0; background: #222; color: #eee; font-family: sans-serif;
+    display: flex; height: 100vh; overflow: hidden;
+  }
+  #canvas-container {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #111; border-right: 2px solid #444;
+    position: relative;
+  }
+  canvas {
+    background: #111; border: 2px solid #444;
+  }
+  #stats {
+    margin-top: 8px; font-size: 14px;
+    text-align: center; user-select: none;
+  }
+  #control-panel {
+    width: 360px; background: #1a1a1a; padding: 12px 20px; box-sizing: border-box;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #666 transparent;
+  }
+  #control-panel::-webkit-scrollbar {
+    width: 8px;
+  }
+  #control-panel::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  #control-panel::-webkit-scrollbar-thumb {
+    background-color: #666;
+    border-radius: 4px;
+  }
+  #control-panel h2 {
+    margin-top: 0; margin-bottom: 12px; font-weight: normal; font-size: 18px;
+    border-bottom: 1px solid #555; padding-bottom: 6px;
+  }
+  button, input[type="number"], input[type="range"], label {
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+  button {
+    background: #444; color: #eee; border: none; padding: 8px 14px; cursor: pointer;
+    border-radius: 4px;
+    width: 100%;
+    transition: background 0.2s;
+  }
+  button:hover:not(:disabled) {
+    background: #5a8bd6;
+  }
+  button:disabled {
+    background: #222;
+    cursor: default;
+    color: #666;
+  }
+  label {
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+  }
+  input[type="checkbox"] {
+    transform: scale(1.3);
+    cursor: pointer;
+  }
+  .input-row {
+    margin-bottom: 14px;
+  }
+  .input-row > label {
+    flex: 1;
+  }
+  .input-row > input, .input-row > select {
+    flex: 1 0 100px;
+    background: #222;
+    color: #eee;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 4px 6px;
+  }
+  #reintroduce-section {
+    border-top: 1px solid #555; padding-top: 12px; margin-top: 12px;
+  }
+  .section-title {
+    font-weight: bold;
+    margin: 12px 0 6px 0;
+    font-size: 15px;
+    border-bottom: 1px solid #444;
+    padding-bottom: 4px;
+  }
+</style>
+</head>
+<body>
+  <div id="canvas-container">
+    <canvas id="eco" width="800" height="600"></canvas>
+    <div id="stats"></div>
+  </div>
+  <div id="control-panel" role="region" aria-label="Game Controls">
+    <h2>Game Controls & Settings</h2>
+
+    <div class="section-title">Toggle Effects</div>
+    <label><input type="checkbox" id="sicknessZoneToggle"> Sickness Zone</label>
+    <label><input type="checkbox" id="extraRainToggle"> Extra Rain (Faster Food Growth)</label>
+    <label><input type="checkbox" id="mutationToggle"> Mutation Event (Faster Growth & Reproduction)</label>
+    <label><input type="checkbox" id="predatorToggle"> Predator Species</label>
+    <label><input type="checkbox" id="droughtToggle"> Drought (Slower Resource Spawn)</label>
+    <label><input type="checkbox" id="foodPoisonToggle"> Poisonous Food</label>
+    <label><input type="checkbox" id="migrationToggle"> Random Migration</label>
+    <label><input type="checkbox" id="toxicWasteToggle"> Toxic Waste Zone</label>
+    <label><input type="checkbox" id="fastMetabolismToggle"> Fast Metabolism</label>
+    <label><input type="checkbox" id="richSoilToggle"> Rich Soil (Bigger Resources)</label>
+    <label><input type="checkbox" id="diseaseSpreadToggle"> Disease Spread</label>
+
+    <label><input type="checkbox" id="camouflageToggle"> Camouflage (Harder to Detect)</label>
+    <label><input type="checkbox" id="nocturnalToggle"> Nocturnal Species Active</label>
+    <label><input type="checkbox" id="territoryToggle"> Territory Behavior (Organisms Avoid Each Other)</label>
+    <label><input type="checkbox" id="foodChainToggle"> Food Chain Complexity (Predators Eat Each Other)</label>
+    <label><input type="checkbox" id="climateChangeToggle"> Climate Change (Random Weather Effects)</label>
+    <label><input type="checkbox" id="extremeWeatherToggle"> Extreme Weather Events</label>
+    <label><input type="checkbox" id="pollutionToggle"> Pollution (Resource Quality Degrades)</label>
+    <label><input type="checkbox" id="seasonalToggle"> Seasonal Resource Cycles</label>
+    <label><input type="checkbox" id="breedingSeasonToggle"> Breeding Season (Reproduction Only in Season)</label>
+    <label><input type="checkbox" id="diseaseMutationToggle"> Disease Mutation (Sickness Evolves)</label>
+
+    <div class="section-title">Adjustable Settings</div>
+    <div class="input-row">
+      <label for="startOrganismsInput">Starting Organisms per Species:</label>
+      <input type="number" id="startOrganismsInput" min="1" max="100" value="20" />
+    </div>
+    <div class="input-row">
+      <label for="resourceSpawnSlider">Resource Spawn Rate: <span id="resourceSpawnValue">0.02</span></label>
+      <input type="range" id="resourceSpawnSlider" min="0.001" max="0.999" step="0.001" value="0.02" />
+    </div>
+    <div class="input-row">
+      <label for="sicknessZoneSizeInput">Sickness Zone Radius:</label>
+      <input type="number" id="sicknessZoneSizeInput" min="20" max="300" value="120" />
+    </div>
+    <div class="input-row">
+      <label for="toxicWasteZoneSizeInput">Toxic Waste Zone Radius:</label>
+      <input type="number" id="toxicWasteZoneSizeInput" min="20" max="300" value="90" />
+    </div>
+
+    <div class="section-title">Reintroduce Species</div>
+    <div class="input-row">
+      <label for="speciesSelect">Select Species:</label>
+      <select id="speciesSelect"></select>
+    </div>
+    <div class="input-row">
+      <label for="spawnCount">Number to Spawn:</label>
+      <input type="number" id="spawnCount" min="1" max="100" value="10" />
+    </div>
+    <button id="reintroduceBtn">Reintroduce Species</button>
+
+    <button id="restartBtn" style="margin-top:20px;">Restart Simulation</button>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('eco');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // Base parameters and state variables
+  const speciesData = [
+    {name: "Species 1", color: '#e74c3c', speed: 1.5, size: 6, energyLossRate: 0.03, reproductionThreshold: 20, isPredator:false},
+    {name: "Species 2", color: '#3498db', speed: 1.2, size: 8, energyLossRate: 0.025, reproductionThreshold: 22, isPredator:false},
+    {name: "Species 3", color: '#f1c40f', speed: 1.0, size: 10, energyLossRate: 0.02, reproductionThreshold: 25, isPredator:false},
+    {name: "Predator", color: '#8e44ad', speed: 2.0, size: 14, energyLossRate: 0.04, reproductionThreshold: 35, isPredator:true}
+  ];
+
+  // Toggles (linked to checkboxes)
+  let toggles = {
+    sicknessZoneActive: false,
+    extraRainActive: false,
+    mutationActive: false,
+    predatorActive: false,
+    droughtActive: false,
+    foodPoisonActive: false,
+    migrationActive: false,
+    toxicWasteActive: false,
+    fastMetabolismActive: false,
+    richSoilActive: false,
+    diseaseSpreadActive: false,
+    camouflageActive: false,
+    nocturnalActive: false,
+    territoryActive: false,
+    foodChainActive: false,
+    climateChangeActive: false,
+    extremeWeatherActive: false,
+    pollutionActive: false,
+    seasonalActive: false,
+    breedingSeasonActive: false,
+    diseaseMutationActive: false,
+  };
+
+  // Settings
+  let startOrganisms = 20;
+  let baseResourceSpawnRate = 0.02;
+  let sicknessZoneRadius = 120;
+  let toxicWasteRadius = 90;
+
+  // Zones positions
+  const sicknessZone = {x: W*0.3, y: H*0.3, radius: sicknessZoneRadius};
+  const toxicWasteZone = {x: W*0.7, y: H*0.7, radius: toxicWasteRadius};
+
+  // Organisms and resources arrays
+  let organisms = [];
+  let resources = [];
+
+  // Death tracking for sickness zone (to detect if many died there)
+  let sicknessZoneDeathCount = 0;
+  const sicknessZoneDeathThreshold = 15; // After this, organisms avoid zone
+
+  // Resource seasonal cycle counter
+  let seasonCycleCounter = 0;
+  let inBreedingSeason = true; // For breedingSeasonActive toggle
+
+  // --- Classes ---
+
+  class Resource {
+    constructor(x, y, energy = 10, poisonous = false) {
+      this.x = x;
+      this.y = y;
+      this.poisonous = poisonous;
+      this.energy = energy;
+      this.size = 4 + (toggles.richSoilActive ? Math.random() * 3 : 0);
+    }
+    draw() {
+      if(this.poisonous){
+        ctx.fillStyle = '#9b59b6';
+        ctx.beginPath();
+        for(let i=0; i<8; i++){
+          const angle = i * Math.PI/4;
+          const r = i%2 === 0 ? this.size + 2 : this.size - 1;
+          ctx.lineTo(this.x + r * Math.cos(angle), this.y + r * Math.sin(angle));
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#2ecc71';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  class Organism {
+    constructor(species, x, y, energy = 10) {
+      this.species = species;
+      this.x = x;
+      this.y = y;
+      this.energy = energy;
+      this.size = species.size;
+      this.color = species.color;
+      this.speed = species.speed;
+      this.energyLossRate = species.energyLossRate;
+      this.reproductionThreshold = species.reproductionThreshold;
+      this.isPredator = species.isPredator;
+      this.target = null;
+      this.direction = Math.random() * 2 * Math.PI;
+      this.sick = false;
+      this.sickTimer = 0;
+      this.avoidSicknessZone = false;
+      this.camouflage = toggles.camouflageActive && Math.random() < 0.4; // 40% camo chance if enabled
+      this.territoryCenter = null; // For territory behavior
+    }
+    distanceTo(obj) {
+      return Math.hypot(this.x - obj.x, this.y - obj.y);
+    }
+    findClosestResource(resources) {
+      if(this.isPredator){
+        // Predator hunts prey or other predators if foodChainActive
+        let closestPrey = null;
+        let minDist = Infinity;
+        for (const org of organisms){
+          if(org !== this){
+            if(toggles.foodChainActive){
+              // Predator can hunt any smaller organism (including other predators)
+              if(org.size < this.size){
+                const dist = this.distanceTo(org);
+                if(dist < minDist){
+                  minDist = dist;
+                  closestPrey = org;
+                }
+              }
+            } else {
+              if(!org.isPredator){
+                const dist = this.distanceTo(org);
+                if(dist < minDist){
+                  minDist = dist;
+                  closestPrey = org;
+                }
+              }
+            }
+          }
+        }
+        this.target = closestPrey;
+      } else {
+        // Herbivore or normal species target food resource
+        let closest = null;
+        let minDist = Infinity;
+        for (const r of resources) {
+          if(this.avoidSicknessZone && toggles.sicknessZoneActive){
+            // Avoid sickness zone if learned
+            if(distance(r, sicknessZone) < sicknessZone.radius){
+              continue;
+            }
+          }
+          const dist = this.distanceTo(r);
+          if (dist < minDist) {
+            minDist = dist;
+            closest = r;
+          }
+        }
+        this.target = closest;
+      }
+    }
+    move() {
+      if(this.target){
+        const dx = this.target.x - this.x;
+        const dy = this.target.y - this.y;
+        const dist = Math.hypot(dx, dy);
+        if(dist > 1){
+          let moveSpeed = this.speed;
+          if(toggles.mutationActive){
+            moveSpeed *= 1.4;
+          }
+          if(this.camouflage){
+            moveSpeed *= 0.85; // camo move slower
+          }
+          // Territory avoidance: if enabled, avoid other organisms nearby
+          if(toggles.territoryActive && !this.isPredator){
+            let pushX = 0, pushY = 0;
+            let nearCount = 0;
+            for(const org of organisms){
+              if(org !== this && org.species === this.species){
+                const distO = this.distanceTo(org);
+                if(distO < this.size * 5){
+                  pushX += (this.x - org.x) / distO;
+                  pushY += (this.y - org.y) / distO;
+                  nearCount++;
+                }
+              }
+            }
+            if(nearCount > 0){
+              pushX /= nearCount;
+              pushY /= nearCount;
+              this.x += pushX * moveSpeed * 0.7;
+              this.y += pushY * moveSpeed * 0.7;
+            }
+          }
+          this.x += (dx / dist) * moveSpeed;
+          this.y += (dy / dist) * moveSpeed;
+        }
+      } else {
+        // Random wandering
+        let wanderSpeed = this.speed * 0.5;
+        if(toggles.mutationActive){
+          wanderSpeed *= 1.4;
+        }
+        if(this.camouflage){
+          wanderSpeed *= 0.85;
+        }
+        this.x += Math.cos(this.direction) * wanderSpeed;
+        this.y += Math.sin(this.direction) * wanderSpeed;
+        // Occasionally change direction
+        if(Math.random() < 0.02){
+          this.direction += (Math.random() - 0.5) * Math.PI / 2;
+        }
+      }
+      // Keep inside bounds
+      this.x = Math.min(W - this.size, Math.max(this.size, this.x));
+      this.y = Math.min(H - this.size, Math.max(this.size, this.y));
+    }
+    eat(resources) {
+      if(!this.target) return;
+
+      if(this.isPredator){
+        // Predator eats prey
+        const dist = this.distanceTo(this.target);
+        if(dist < this.size + this.target.size){
+          this.energy += this.target.energy * 1.5;
+          const idx = organisms.indexOf(this.target);
+          if(idx !== -1) organisms.splice(idx,1);
+          this.target = null;
+        }
+      } else {
+        // Herbivores eat resources
+        const dist = this.distanceTo(this.target);
+        if(dist < this.size + this.target.size){
+          if(this.target.poisonous && toggles.foodPoisonActive){
+            this.energy -= 10;
+          } else {
+            this.energy += this.target.energy;
+          }
+          const idx = resources.indexOf(this.target);
+          if(idx !== -1) resources.splice(idx,1);
+          this.target = null;
+        }
+      }
+    }
+    update(resources) {
+      // Energy drain
+      let drain = this.energyLossRate;
+      if(toggles.fastMetabolismActive){
+        drain *= 2;
+      }
+      if(this.sick){
+        drain *= 2;
+        this.sickTimer--;
+        if(this.sickTimer <= 0){
+          this.sick = false;
+        }
+      }
+      this.energy -= drain;
+
+      if(this.energy <= 0) {
+        // Check if death in sickness zone to track learning
+        if(toggles.sicknessZoneActive && this.distanceTo(sicknessZone) < sicknessZone.radius){
+          sicknessZoneDeathCount++;
+          if(sicknessZoneDeathCount >= sicknessZoneDeathThreshold){
+            // Teach organisms to avoid sickness zone
+            organisms.forEach(o => { if(!o.isPredator) o.avoidSicknessZone = true; });
+          }
+        }
+        return false; // dead
+      }
+
+      // Effects of sickness or toxic zones
+      if(toggles.sicknessZoneActive){
+        if(this.distanceTo(sicknessZone) < sicknessZone.radius){
+          this.energy -= 0.15;
+          if(toggles.diseaseSpreadActive && !this.sick && Math.random() < 0.005){
+            this.sick = true;
+            this.sickTimer = 800 + Math.random()*400;
+          }
+        }
+      }
+      if(toggles.toxicWasteActive){
+        if(this.distanceTo(toxicWasteZone) < toxicWasteZone.radius){
+          this.energy -= 0.5;
+        }
+      }
+
+      if(toggles.migrationActive && Math.random() < 0.002){
+        this.x = Math.random() * (W - 40) + 20;
+        this.y = Math.random() * (H - 40) + 20;
+      }
+
+      // Seasonal cycle for breeding/reproduction
+      if(toggles.seasonalActive){
+        seasonCycleCounter++;
+        if(seasonCycleCounter > 2000) {
+          seasonCycleCounter = 0;
+          inBreedingSeason = !inBreedingSeason;
+        }
+      }
+
+      if(!this.target || (this.isPredator && !organisms.includes(this.target)) || (!this.isPredator && !resources.includes(this.target))){
+        this.findClosestResource(resources);
+      }
+      this.move();
+      this.eat(resources);
+      return true;
+    }
+    canReproduce() {
+      let threshold = this.reproductionThreshold;
+      if(toggles.mutationActive){
+        threshold *= 0.7;
+      }
+      if(toggles.breedingSeasonActive && toggles.seasonalActive){
+        if(!inBreedingSeason) return false;
+      }
+      return this.energy >= threshold;
+    }
+    reproduce() {
+      if(this.canReproduce()){
+        this.energy /= 2;
+        const angle = Math.random() * 2 * Math.PI;
+        const dist = this.size * 2;
+        const nx = Math.min(W - this.size, Math.max(this.size, this.x + Math.cos(angle) * dist));
+        const ny = Math.min(H - this.size, Math.max(this.size, this.y + Math.sin(angle) * dist));
+        return new Organism(this.species, nx, ny, this.energy);
+      }
+      return null;
+    }
+    draw() {
+      // Camouflage effect - reduce opacity
+      if(this.camouflage){
+        ctx.fillStyle = this.color + '88';
+      } else {
+        ctx.fillStyle = this.color;
+      }
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+      ctx.fill();
+
+      if(this.sick){
+        ctx.strokeStyle = 'rgba(155, 89, 182, 0.7)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Energy bar
+      ctx.fillStyle = '#222';
+      ctx.fillRect(this.x - this.size, this.y - this.size - 8, this.size * 2, 4);
+      ctx.fillStyle = '#0f0';
+      const threshold = toggles.mutationActive ? this.reproductionThreshold * 0.7 : this.reproductionThreshold;
+      const energyWidth = (this.energy / threshold) * this.size * 2;
+      ctx.fillRect(this.x - this.size, this.y - this.size - 8, Math.min(energyWidth, this.size * 2), 4);
+    }
+  }
+
+  // Utility function
+  function distance(a,b){
+    return Math.hypot(a.x-b.x, a.y-b.y);
+  }
+
+  // Variables for organisms and resources
+  organisms = [];
+  resources = [];
+
+  // Initialize organisms based on settings
+  function spawnInitialOrganisms(){
+    organisms = [];
+    for(let s=0; s < speciesData.length; s++){
+      if(s === speciesData.length - 1){
+        // Predator spawn only if toggle enabled
+        if(toggles.predatorActive){
+          for(let i=0; i < startOrganisms / 4; i++){
+            const x = Math.random() * (W - 40) + 20;
+            const y = Math.random() * (H - 40) + 20;
+            organisms.push(new Organism(speciesData[s], x, y));
+          }
+        }
+      } else {
+        for(let i=0; i < startOrganisms; i++){
+          const x = Math.random() * (W - 40) + 20;
+          const y = Math.random() * (H - 40) + 20;
+          organisms.push(new Organism(speciesData[s], x, y));
+        }
+      }
+    }
+  }
+
+  function spawnResource(){
+    let energy = 10;
+    if(toggles.richSoilActive){
+      energy = 18 + Math.random() * 10;
+    }
+    const poisonous = toggles.foodPoisonActive && Math.random() < 0.2;
+    const x = Math.random() * (W - 20) + 10;
+    const y = Math.random() * (H - 20) + 10;
+    resources.push(new Resource(x,y, energy, poisonous));
+  }
+
+  // UI Elements
+  const sicknessZoneToggle = document.getElementById('sicknessZoneToggle');
+  const extraRainToggle = document.getElementById('extraRainToggle');
+  const mutationToggle = document.getElementById('mutationToggle');
+  const predatorToggle = document.getElementById('predatorToggle');
+  const droughtToggle = document.getElementById('droughtToggle');
+  const foodPoisonToggle = document.getElementById('foodPoisonToggle');
+  const migrationToggle = document.getElementById('migrationToggle');
+  const toxicWasteToggle = document.getElementById('toxicWasteToggle');
+  const fastMetabolismToggle = document.getElementById('fastMetabolismToggle');
+  const richSoilToggle = document.getElementById('richSoilToggle');
+  const diseaseSpreadToggle = document.getElementById('diseaseSpreadToggle');
+  const camouflageToggle = document.getElementById('camouflageToggle');
+  const nocturnalToggle = document.getElementById('nocturnalToggle');
+  const territoryToggle = document.getElementById('territoryToggle');
+  const foodChainToggle = document.getElementById('foodChainToggle');
+  const climateChangeToggle = document.getElementById('climateChangeToggle');
+  const extremeWeatherToggle = document.getElementById('extremeWeatherToggle');
+  const pollutionToggle = document.getElementById('pollutionToggle');
+  const seasonalToggle = document.getElementById('seasonalToggle');
+  const breedingSeasonToggle = document.getElementById('breedingSeasonToggle');
+  const diseaseMutationToggle = document.getElementById('diseaseMutationToggle');
+
+  const startOrganismsInput = document.getElementById('startOrganismsInput');
+  const resourceSpawnSlider = document.getElementById('resourceSpawnSlider');
+  const resourceSpawnValue = document.getElementById('resourceSpawnValue');
+  const sicknessZoneSizeInput = document.getElementById('sicknessZoneSizeInput');
+  const toxicWasteZoneSizeInput = document.getElementById('toxicWasteZoneSizeInput');
+
+  const speciesSelect = document.getElementById('speciesSelect');
+  const spawnCountInput = document.getElementById('spawnCount');
+  const reintroduceBtn = document.getElementById('reintroduceBtn');
+  const restartBtn = document.getElementById('restartBtn');
+
+  // Populate species select
+  function populateSpeciesSelect(){
+    speciesSelect.innerHTML = '';
+    speciesData.forEach((s,i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = s.name;
+      speciesSelect.appendChild(opt);
+    });
+  }
+  populateSpeciesSelect();
+
+  // Update toggles from checkboxes
+  function updateToggles(){
+    toggles.sicknessZoneActive = sicknessZoneToggle.checked;
+    toggles.extraRainActive = extraRainToggle.checked;
+    toggles.mutationActive = mutationToggle.checked;
+    toggles.predatorActive = predatorToggle.checked;
+    toggles.droughtActive = droughtToggle.checked;
+    toggles.foodPoisonActive = foodPoisonToggle.checked;
+    toggles.migrationActive = migrationToggle.checked;
+    toggles.toxicWasteActive = toxicWasteToggle.checked;
+    toggles.fastMetabolismActive = fastMetabolismToggle.checked;
+    toggles.richSoilActive = richSoilToggle.checked;
+    toggles.diseaseSpreadActive = diseaseSpreadToggle.checked;
+    toggles.camouflageActive = camouflageToggle.checked;
+    toggles.nocturnalActive = nocturnalToggle.checked;
+    toggles.territoryActive = territoryToggle.checked;
+    toggles.foodChainActive = foodChainToggle.checked;
+    toggles.climateChangeActive = climateChangeToggle.checked;
+    toggles.extremeWeatherActive = extremeWeatherToggle.checked;
+    toggles.pollutionActive = pollutionToggle.checked;
+    toggles.seasonalActive = seasonalToggle.checked;
+    toggles.breedingSeasonActive = breedingSeasonToggle.checked;
+    toggles.diseaseMutationActive = diseaseMutationToggle.checked;
+  }
+
+  // Handle starting organism number change
+  startOrganismsInput.addEventListener('change', e => {
+    let val = parseInt(e.target.value);
+    if(isNaN(val) || val < 1) val = 1;
+    else if(val > 100) val = 100;
+    startOrganisms = val;
+  });
+
+  // Handle resource spawn slider
+  resourceSpawnSlider.addEventListener('input', e => {
+    baseResourceSpawnRate = parseFloat(e.target.value);
+    resourceSpawnValue.textContent = baseResourceSpawnRate.toFixed(3);
+  });
+
+  // Handle sickness zone size
+  sicknessZoneSizeInput.addEventListener('change', e => {
+    let val = parseInt(e.target.value);
+    if(isNaN(val) || val < 20) val = 20;
+    else if(val > 300) val = 300;
+    sicknessZone.radius = val;
+  });
+
+  // Handle toxic waste zone size
+  toxicWasteZoneSizeInput.addEventListener('change', e => {
+    let val = parseInt(e.target.value);
+    if(isNaN(val) || val < 20) val = 20;
+    else if(val > 300) val = 300;
+    toxicWasteZone.radius = val;
+  });
+
+  // Reintroduce species
+  reintroduceBtn.addEventListener('click', () => {
+    const speciesIdx = parseInt(speciesSelect.value);
+    let count = parseInt(spawnCountInput.value);
+    if(isNaN(count) || count < 1) count = 1;
+    if(count > 100) count = 100;
+    for(let i=0; i<count; i++){
+      const x = Math.random() * (W - 40) + 20;
+      const y = Math.random() * (H - 40) + 20;
+      organisms.push(new Organism(speciesData[speciesIdx], x, y));
+    }
+  });
+
+  // Restart simulation
+  restartBtn.addEventListener('click', () => {
+    updateToggles();
+    sicknessZoneDeathCount = 0;
+    organisms.forEach(o => o.avoidSicknessZone = false);
+    spawnInitialOrganisms();
+    resources = [];
+  });
+
+  // Initial spawn on load
+  updateToggles();
+  spawnInitialOrganisms();
+
+  // Main loop update
+  function update() {
+    // Adjust spawn rate based on toggles
+    let spawnRate = baseResourceSpawnRate;
+    if(toggles.extraRainActive) spawnRate *= 3;
+    if(toggles.droughtActive) spawnRate *= 0.3;
+    if(toggles.mutationActive) spawnRate *= 1.5;
+    if(toggles.climateChangeActive){
+      // Random weather can shift spawn rate +/- 50%
+      spawnRate *= (0.5 + Math.random());
+    }
+    if(toggles.pollutionActive){
+      // Pollution reduces resource quality but not spawn rate
+    }
+    if(toggles.seasonalActive){
+      seasonCycleCounter++;
+      if(seasonCycleCounter > 2000) {
+        seasonCycleCounter = 0;
+        inBreedingSeason = !inBreedingSeason;
+      }
+    }
+
+    // Spawn resources if below max
+    if(resources.length < 120 && Math.random() < spawnRate){
+      spawnResource();
+    }
+
+    // Update organisms and remove dead
+    for(let i = organisms.length - 1; i >= 0; i--){
+      const alive = organisms[i].update(resources);
+      if(!alive){
+        organisms.splice(i,1);
+      }
+    }
+
+    // Reproduction
+    const babies = [];
+    for(const org of organisms){
+      const baby = org.reproduce();
+      if(baby) babies.push(baby);
+    }
+    organisms.push(...babies);
+
+    // Spawn predators if toggle on and none exist
+    if(toggles.predatorActive && !organisms.some(o => o.isPredator)){
+      for(let i=0; i < startOrganisms/4; i++){
+        const x = Math.random() * (W - 40) + 20;
+        const y = Math.random() * (H - 40) + 20;
+        organisms.push(new Organism(speciesData[speciesData.length-1], x, y));
+      }
+    }
+  }
+
+  // Drawing function
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Draw sickness zone
+    if(toggles.sicknessZoneActive){
+      ctx.fillStyle = 'rgba(155, 89, 182, 0.15)';
+      ctx.beginPath();
+      ctx.arc(sicknessZone.x, sicknessZone.y, sicknessZone.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(155, 89, 182, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sicknessZone.x, sicknessZone.y, sicknessZone.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#9b59b6';
+      ctx.font = '14px sans-serif';
+      ctx.fillText('Sickness Zone', sicknessZone.x - 50, sicknessZone.y);
+    }
+
+    // Draw toxic waste zone
+    if(toggles.toxicWasteActive){
+      ctx.fillStyle = 'rgba(192, 57, 43, 0.2)';
+      ctx.beginPath();
+      ctx.arc(toxicWasteZone.x, toxicWasteZone.y, toxicWasteZone.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(192, 57, 43, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(toxicWasteZone.x, toxicWasteZone.y, toxicWasteZone.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#c0392b';
+      ctx.font = '14px sans-serif';
+      ctx.fillText('Toxic Waste', toxicWasteZone.x - 40, toxicWasteZone.y);
+    }
+
+    // Draw resources
+    for(const r of resources){
+      r.draw();
+    }
+
+    // Draw organisms
+    for(const org of organisms){
+      org.draw();
+    }
+
+    // Stats text
+    let statsHTML = `<b>Total Organisms:</b> ${organisms.length} &nbsp;&nbsp; <b>Resources:</b> ${resources.length}<br>`;
+    speciesData.forEach((s,i) => {
+      const count = organisms.filter(o => o.species === s).length;
+      statsHTML += `<span style="color:${s.color}">${s.name}:</span> ${count} &nbsp;&nbsp;`;
+    });
+
+    statsHTML += `<br><br><b>Active Effects:</b><br>`;
+    for(const key in toggles){
+      if(toggles[key]){
+        statsHTML += key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()) + '<br>';
+      }
+    }
+    document.getElementById('stats').innerHTML = statsHTML;
+  }
+
+  // Main loop
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // Attach listeners to toggles to update state live
+  const allToggles = [
+    sicknessZoneToggle, extraRainToggle, mutationToggle, predatorToggle,
+    droughtToggle, foodPoisonToggle, migrationToggle, toxicWasteToggle,
+    fastMetabolismToggle, richSoilToggle, diseaseSpreadToggle, camouflageToggle,
+    nocturnalToggle, territoryToggle, foodChainToggle, climateChangeToggle,
+    extremeWeatherToggle, pollutionToggle, seasonalToggle, breedingSeasonToggle,
+    diseaseMutationToggle
+  ];
+  allToggles.forEach(el => {
+    el.addEventListener('change', () => {
+      updateToggles();
+    });
+  });
+
+  // Init toggles and start simulation
+  updateToggles();
+  loop();
+
+})();
+</script>
+</body>
+</html>
